@@ -9,11 +9,11 @@
   <img src="https://img.shields.io/badge/License-GPL--3.0--only-0a0a0a?style=flat-square&labelColor=b30000" alt="License GPL-3.0-only"/>
   <img src="https://img.shields.io/badge/Go-1.22%2B-0a0a0a?style=flat-square&labelColor=b30000" alt="Go 1.22+"/>
   <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000" alt="OwlSec Toolkit"/>
-  <img src="https://img.shields.io/badge/Version-1.0-0a0a0a?style=flat-square&labelColor=b30000" alt="Version 1.0"/>
+  <img src="https://img.shields.io/badge/Version-2.0.0-0a0a0a?style=flat-square&labelColor=b30000" alt="Version 2.0.0"/>
 </p>
 
 <p align="center">
-  <a href="https://github.com/owlsecx/OEAPOL/releases/tag/v1.0"><b>⬇️ Download v1.0</b></a> ·
+  <a href="https://github.com/owlsecx/OEAPOL/releases/tag/v2.0.0"><b>⬇️ Download v2.0.0</b></a> ·
   <a href="https://owlsec.org"><b>owlsec.org</b></a>
 </p>
 
@@ -59,7 +59,9 @@ ever touching a radio. That is OEAPOL.
 
 - **Handshake reconstruction** — rebuilds WPA / WPA2 4-way handshakes (M1–M4) and
   identifies the complete, crackable pairs
-- **PMKID extraction** — pulls PMKIDs from the first key message for offline analysis
+- **PMKID extraction** — pulls PMKIDs from the first key message for offline analysis,
+  with `--export-22000 FILE` to write the hashcat `WPA*01*` PMKID lines (the clientless
+  attack OEAPOL specialises in) for an offline PSK audit against your own wordlist
 - **EAP insight** — lists EAP methods in use and surfaces leaked identities
 - **Weak-config detection** — EAP-MD5, LEAP, MSCHAPv2, TKIP, WPA2/WPA3-transition PSK
   and failed-authentication bursts
@@ -68,6 +70,10 @@ ever touching a radio. That is OEAPOL.
 - **Targeting** — filter to frames involving a given AP / client / BSSID
 - **Posture grading** from A+ to F with MITRE ATT&CK tagging (T1557, T1040)
 - **Reports** as `txt`, `md`, `json`, `csv` or `sarif`
+- **Batch mode** — `--batch DIR` analyses every capture in a folder into one
+  aggregate posture table, with optional per-file reports via `--output DIR`
+- **CI severity gate** — `--fail-on critical|high|medium|low` exits non-zero when any
+  finding reaches that severity
 - **Interactive menu** with an in-app help / legal page, a demo and a self-test
 - Standard library only — no third-party modules, a single static binary
 
@@ -83,7 +89,7 @@ ever touching a radio. That is OEAPOL.
 ## 📥 Install / Download
 
 **Prebuilt Linux x86-64 binary** — download `OEAPOL` from the
-[v1.0 release](https://github.com/owlsecx/OEAPOL/releases/tag/v1.0):
+[v2.0.0 release](https://github.com/owlsecx/OEAPOL/releases/tag/v2.0.0):
 
 ```bash
 chmod +x OEAPOL
@@ -126,6 +132,16 @@ OEAPOL --input frames.hex
 
 # see it work on a synthetic dataset
 OEAPOL --demo --format md
+
+# export hashcat -m 22000 PMKID (WPA*01*) lines for an offline PSK audit
+OEAPOL --input wifi.pcap --export-22000 pmkid.22000
+# then:  hashcat -m 22000 pmkid.22000 wordlist.txt
+
+# analyse every capture in a directory into one posture table
+OEAPOL --batch ./captures
+
+# CI gate: exit non-zero if any finding is HIGH or worse
+OEAPOL --input wifi.pcap --fail-on high
 ```
 
 Run `OEAPOL --help` for every flag, and `--howto` for the legal / usage guide.

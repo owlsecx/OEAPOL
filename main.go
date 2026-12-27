@@ -25,7 +25,7 @@ const SUBLINE = "Sessions · M1–M4 · PMKID · Crackable Pairs · EAP Methods 
 
 const CATEGORY = "OWireless"
 
-const VERSION = "1.0"
+const VERSION = "2.0.0"
 
 const AUTHOR = "khaled.s.haddad"
 
@@ -55,6 +55,9 @@ func usage() {
 	sec("REPORTING")
 	fmt.Println("    --format FMT     txt | md | json | csv | sarif (default txt)")
 	fmt.Println("    --output FILE    write report to FILE instead of stdout")
+	fmt.Println("    --batch DIR      analyze every capture in a directory (aggregate table)")
+	fmt.Println("    --fail-on SEV    CI gate: exit 2 if any finding >= critical|high|medium|low")
+	fmt.Println("    --export-22000 F write hashcat 22000 PMKID (WPA*01*) lines to file F")
 	fmt.Println("    --no-color       disable ANSI colors")
 	fmt.Println()
 	sec("GENERAL")
@@ -98,6 +101,9 @@ func main() {
 	pathF := flag.String("path", "", "input file alias")
 	ncF := flag.Bool("no-color", false, "disable colors")
 	selfF := flag.Bool("selftest", false, "run self-tests")
+	batchF := flag.String("batch", "", "analyze every capture in a directory")
+	failOnF := flag.String("fail-on", "", "CI gate: exit 2 if any finding >= critical|high|medium|low")
+	export22000F := flag.String("export-22000", "", "write hashcat 22000 PMKID (WPA*01*) lines to FILE")
 	flag.Parse()
 
 	if *ncF {
@@ -118,6 +124,21 @@ func main() {
 			os.Exit(1)
 		}
 		return
+	}
+	if failRank(*failOnF) < 0 {
+		errMsg("--fail-on must be one of: critical|high|medium|low|none")
+		os.Exit(2)
+	}
+	if *batchF != "" {
+		os.Exit(runBatch(*batchF, *formatF, *outputF, *failOnF))
+	}
+	if *export22000F != "" {
+		esrc := firstNonEmpty(*inputF, *pcapF, *pathF)
+		if esrc == "" && !*demoF {
+			errMsg("--export-22000 requires --input FILE (or --demo)")
+			os.Exit(2)
+		}
+		os.Exit(exportPMKID22000(esrc, *demoF, *export22000F))
 	}
 	src := firstNonEmpty(*inputF, *pcapF, *pathF)
 	if src == "" && !*demoF {
@@ -140,12 +161,15 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Printf("%s: wrote %s report to %s\n", APPNAME, *formatF, *outputF)
+		if code := gateExit(r, *failOnF); code != 0 {
+			warnMsg("--fail-on " + *failOnF + ": threshold met — exiting non-zero for CI.")
+			os.Exit(code)
+		}
 		return
 	}
 	fmt.Print(out)
-	for _, f := range r.Findings {
-		if f.Sev == SevCrit || f.Sev == SevHigh {
-			os.Exit(3)
-		}
+	if code := gateExit(r, *failOnF); code != 0 {
+		warnMsg("--fail-on " + *failOnF + ": threshold met — exiting non-zero for CI.")
+		os.Exit(code)
 	}
 }
